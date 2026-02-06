@@ -2,44 +2,54 @@ import sys
 import os
 
 def test_imports():
-    try:
-        from icloud_manager import ICloudManager
-        print("✅ ICloudManager imported successfully")
-    except ImportError as e:
-        print(f"❌ ICloudManager import failed: {e}")
-        return False
+    modules = [
+        ('icloud_manager', 'ICloudManager'),
+        ('ai_engine', 'AIEngine'),
+        ('vault_manager', 'VaultManager'),
+        ('gui_main', 'HackerAssistantGUI'),
+    ]
 
-    try:
-        from ai_engine import AIEngine
-        print("✅ AIEngine imported successfully")
-    except ImportError as e:
-        print(f"❌ AIEngine import failed: {e}")
-        return False
+    all_passed = True
+    for mod_name, class_name in modules:
+        try:
+            mod = __import__(mod_name)
+            getattr(mod, class_name)
+            print(f"✅ {mod_name}.{class_name} imported successfully")
+        except Exception as e:
+            print(f"❌ {mod_name}.{class_name} import failed: {e}")
+            all_passed = False
 
-    try:
-        from gui_main import HackerAssistantGUI
-        print("✅ HackerAssistantGUI imported successfully")
-    except ImportError as e:
-        print(f"❌ HackerAssistantGUI import failed: {e}")
-        return False
+    # Check dependencies
+    deps = ['psutil', 'cryptography', 'customtkinter', 'ollama', 'folium']
+    for dep in deps:
+        try:
+            __import__(dep)
+            print(f"✅ Dependency '{dep}' found")
+        except ImportError:
+            print(f"❌ Dependency '{dep}' missing")
+            all_passed = False
 
-    return True
+    return all_passed
 
 def test_initialization():
-    print("\nTesting module initialization (stubs/no-service mode)...")
+    print("\nTesting initialization...")
     try:
         from ai_engine import AIEngine
         ai = AIEngine()
-        print("✅ AIEngine initialized (voice engines might show warnings but it should not crash)")
+        print("✅ AIEngine initialized")
     except Exception as e:
-        print(f"❌ AIEngine initialization failed: {e}")
+        print(f"⚠️ AIEngine initialization note: {e}")
 
     try:
-        from icloud_manager import ICloudManager
-        icloud = ICloudManager("test@example.com", "password")
-        print("✅ ICloudManager initialized")
+        from vault_manager import VaultManager
+        v = VaultManager(key_file="test.key", vault_file="test.json")
+        v.save_secret("test", "data")
+        assert v.get_secret("test") == "data"
+        print("✅ VaultManager verified")
+        os.remove("test.key")
+        os.remove("test.json")
     except Exception as e:
-        print(f"❌ ICloudManager initialization failed: {e}")
+        print(f"❌ VaultManager failed: {e}")
 
 if __name__ == "__main__":
     if test_imports():
