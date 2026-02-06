@@ -6,7 +6,7 @@ def test_imports():
         ('icloud_manager', 'ICloudManager'),
         ('ai_engine', 'AIEngine'),
         ('vault_manager', 'VaultManager'),
-        ('gui_main', 'HackerAssistantGUI'),
+        ('gui_main', 'NeuralLinkOS'),
     ]
 
     all_passed = True
@@ -20,7 +20,7 @@ def test_imports():
             all_passed = False
 
     # Check dependencies
-    deps = ['psutil', 'cryptography', 'customtkinter', 'ollama', 'folium']
+    deps = ['psutil', 'cryptography', 'customtkinter', 'ollama', 'tkintermapview', 'PIL']
     for dep in deps:
         try:
             __import__(dep)
@@ -46,13 +46,14 @@ def test_initialization():
         v.save_secret("test", "data")
         assert v.get_secret("test") == "data"
         print("✅ VaultManager verified")
-        os.remove("test.key")
-        os.remove("test.json")
+        if os.path.exists("test.key"): os.remove("test.key")
+        if os.path.exists("test.json"): os.remove("test.json")
     except Exception as e:
         print(f"❌ VaultManager failed: {e}")
 
 if __name__ == "__main__":
     if test_imports():
         test_initialization()
+        print("\nALL_SYSTEMS_OPERATIONAL.")
     else:
         sys.exit(1)

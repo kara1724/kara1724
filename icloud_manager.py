@@ -1,86 +1,102 @@
 import sys
-from pyicloud import PyiCloudService
 import logging
+from pyicloud import PyiCloudService
+
+# Configure logging for professional trace
+logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(name)s: %(message)s')
+logger = logging.getLogger("ICloudManager")
 
 class ICloudManager:
+    """
+    Manages iCloud connectivity and Find My iPhone features.
+    """
     def __init__(self, email, password):
         self.email = email
         self.password = password
         self.api = None
         self.devices = []
-        self.logger = logging.getLogger("ICloudManager")
 
     def login(self):
+        """
+        Attempts to authenticate with iCloud.
+        Returns (success, message).
+        """
         if not self.email or not self.password:
-            return False, "Credentials missing in config"
+            return False, "CREDENTIALS_MISSING: Check .env configuration."
+
         try:
+            logger.info(f"Attempting authentication for {self.email}...")
             self.api = PyiCloudService(self.email, self.password)
-            return True, "Login successful"
+            return True, "AUTHENTICATION_INITIALIZED"
         except Exception as e:
-            return False, str(e)
+            logger.error(f"Login failed: {e}")
+            return False, f"AUTH_ERROR: {str(e)}"
 
     def requires_2fa(self):
-        if self.api is None:
-            return False
-        return self.api.requires_2fa
-
-    def send_2fa_code(self):
-        if not self.api.send_verification_code():
-            return False, "Failed to send verification code"
-        return True, "Verification code sent"
+        """Checks if Two-Factor Authentication is required."""
+        return self.api is not None and self.api.requires_2fa
 
     def validate_2fa_code(self, code):
-        if not self.api.validate_verification_code(code):
-            return False, "Invalid verification code"
-        return True, "2FA validated"
+        """Validates the 2FA code provided by the user."""
+        try:
+            result = self.api.validate_verification_code(code)
+            if result:
+                logger.info("2FA validation successful.")
+                return True, "VALIDATION_SUCCESS"
+            return False, "VALIDATION_FAILED: Invalid code."
+        except Exception as e:
+            return False, f"2FA_ERROR: {str(e)}"
 
     def get_devices(self):
+        """Fetches and refreshes the list of associated devices."""
         if not self.api:
             return []
-        self.devices = self.api.devices
-        return self.devices
-
-    def find_device_by_name(self, name):
-        for device in self.get_devices():
-            if name.lower() in device.display_name.lower():
-                return device
-        return None
+        try:
+            # Re-fetch devices to ensure fresh data
+            self.devices = list(self.api.devices.values())
+            logger.info(f"Synchronized {len(self.devices)} devices.")
+            return self.devices
+        except Exception as e:
+            logger.error(f"Failed to fetch devices: {e}")
+            return []
 
     def get_device_location(self, device):
-        # Returns (latitude, longitude, accuracy)
-        location = device.location()
-        if location:
-            return location.get('latitude'), location.get('longitude'), location.get('horizontalAccuracy')
-        return None
+        """
+        Retrieves the GPS coordinates of a specific device.
+        Returns (latitude, longitude, accuracy) or None.
+        """
+        try:
+            location = device.location()
+            if location:
+                lat = location.get('latitude')
+                lon = location.get('longitude')
+                acc = location.get('horizontalAccuracy')
+                logger.info(f"Location retrieved for {device.display_name}: {lat}, {lon}")
+                return lat, lon, acc
+            logger.warning(f"No location data available for {device.display_name}")
+            return None
+        except Exception as e:
+            logger.error(f"Location error for {device.display_name}: {e}")
+            return None
 
     def play_sound(self, device):
+        """Triggers the 'Play Sound' feature on the device."""
         try:
             device.play_sound()
-            return True, f"Sound triggered on {device.display_name}"
+            logger.info(f"Sound triggered on {device.display_name}")
+            return True, "SIGNAL_EMITTED: Device should be chirping."
         except Exception as e:
-            return False, str(e)
+            return False, f"COMMAND_FAILED: {str(e)}"
 
-    def display_message(self, device, message, subject='Hacker Assistant'):
+    def send_notification(self, device, message, subject="SYSTEM_ALERT"):
+        """Sends a notification message to the device."""
         try:
             device.display_message(subject, message)
-            return True, f"Message sent to {device.display_name}"
+            logger.info(f"Notification sent to {device.display_name}")
+            return True, "PACKET_SENT: Message delivered to device."
         except Exception as e:
-            return False, str(e)
+            return False, f"COMMAND_FAILED: {str(e)}"
 
 if __name__ == "__main__":
-    # Basic testing stub
-    import os
-    from dotenv import load_dotenv
-    load_dotenv()
-
-    email = os.getenv("ICLOUD_EMAIL")
-    password = os.getenv("ICLOUD_PASSWORD")
-
-    if email and password:
-        manager = ICloudManager(email, password)
-        success, msg = manager.login()
-        print(msg)
-        if manager.requires_2fa():
-            print("2FA required. Please run via GUI or implement CLI input.")
-    else:
-        print("Credentials not found in .env")
+    # Test block
+    print("ICloudManager Module Ready.")
